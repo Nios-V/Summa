@@ -50,3 +50,6 @@ class EncryptedPdfError(StatementError):
 
 class UnsupportedStatementError(StatementError):
     pass
+
+class InvalidStatementError(StatementError):
+    pass
