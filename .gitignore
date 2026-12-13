@@ -1,0 +1,19 @@
+# Cartolas reales: nunca al repo. Los fixtures de prueba deben ser inventados.
+*.pdf
+*.xlsx
+*.csv
+!backend/tests/fixtures/**
+
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
