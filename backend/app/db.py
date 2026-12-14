@@ -1,7 +1,7 @@
 from collections.abc import Iterator
 
 from sqlalchemy import create_engine
-from slqalchemy.orm import Session,  sessionmaker
+from sqlalchemy.orm import Session,  sessionmaker
 
 from app.config import settings
 

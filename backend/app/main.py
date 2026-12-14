@@ -4,7 +4,11 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.db import engine
 
+from app.routers import statements
+
 app = FastAPI(title="Summa API")
+
+app.include_router(statements.router)
 
 
 @app.get("/api/health")
