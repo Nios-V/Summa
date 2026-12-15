@@ -32,6 +32,16 @@
   --series-none: #d4d8dd;
   --bar: #257de0;
   --bar-sub: #84b9f3;
+  /* Tonos de los tags de categoría: la misma paleta categórica, en su orden fijo. */
+  --cat-1: #257de0;
+  --cat-2: #f47230;
+  --cat-3: #00b894;
+  --cat-4: #f2a600;
+  --cat-5: #ee7fac;
+  --cat-6: #008a17;
+  --cat-7: #6a4ce2;
+  --cat-8: #ec4647;
+  --tag-mix: 13%;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -62,6 +72,15 @@
     --series-none: #4a4e54;
     --bar: #338ced;
     --bar-sub: #1b64be;
+    --cat-1: #338ced;
+    --cat-2: #e76624;
+    --cat-3: #00a888;
+    --cat-4: #d28e05;
+    --cat-5: #e24d8b;
+    --cat-6: #0aac23;
+    --cat-7: #9887ef;
+    --cat-8: #eb6263;
+    --tag-mix: 20%;
   }
 }
 
@@ -86,6 +105,18 @@
   --color-success-wash: var(--success-wash);
   --color-bar: var(--bar);
   --color-bar-sub: var(--bar-sub);
+}
+
+@layer components {
+  /* Fondo y borde teñidos con el tono de la categoría (--tag), suaves para que no compitan con los montos. */
+  .category-tag {
+    background: color-mix(in oklab, var(--tag) var(--tag-mix), var(--surface));
+    border: 1px solid color-mix(in oklab, var(--tag) calc(var(--tag-mix) * 2), var(--surface));
+  }
+
+  .category-tag:hover {
+    background: color-mix(in oklab, var(--tag) calc(var(--tag-mix) * 1.8), var(--surface));
+  }
 }
 
 @layer base {

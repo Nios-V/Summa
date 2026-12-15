@@ -12,14 +12,15 @@ import {
   type Category,
   type Movement,
 } from "../api/queries";
+import { CategoryTag } from "../components/CategoryTag";
 import { Button, CategorySelect, EmptyState, ErrorNotice, Field, PageHeader, Panel, SkeletonRows, inputClass } from "../components/ui";
 import { categoryPath } from "../lib/categories";
 import { formatCLP, formatPeriod, formatShortDate } from "../lib/format";
 
 const ORIGIN_LABELS: Record<string, string> = {
-  manual: "a mano",
-  regla_usuario: "tu regla",
-  regla_base: "regla base",
+  manual: "Clasificado a mano",
+  regla_usuario: "Clasificado por tu regla",
+  regla_base: "Clasificado por regla base",
 };
 
 export function InboxPage() {
@@ -164,28 +165,34 @@ function MovementRow({
 
   return (
     <li className={open ? "bg-panel/40" : ""}>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
+      {/* Toda la fila abre el panel con el mouse; para el teclado, el control es el tag (el clic del tag sube hasta aquí). */}
+      <div
         onClick={onToggle}
-        className="grid w-full grid-cols-[4.5rem_1fr_auto] items-center gap-4 px-4 py-3 text-left transition-colors duration-150 hover:bg-panel/60"
+        className="grid cursor-pointer grid-cols-[4.5rem_minmax(0,1fr)_auto_7.5rem] items-center gap-4 px-4 py-3 transition-colors duration-150 hover:bg-panel/60"
       >
         <span className="text-sm text-ink-2 tabular-nums">{formatShortDate(movement.date)}</span>
         <span className="min-w-0">
           <span className="block truncate text-sm">{movement.description}</span>
-          {movement.category_id !== null && (
+          {movement.categorized_by && (
             <span className="block truncate text-xs text-ink-2">
-              {categoryPath(movement.category_id, categories)}
-              {movement.categorized_by && ` · ${ORIGIN_LABELS[movement.categorized_by] ?? movement.categorized_by}`}
+              {ORIGIN_LABELS[movement.categorized_by] ?? movement.categorized_by}
             </span>
           )}
         </span>
-        <span className="text-sm tabular-nums">
+        <CategoryTag
+          categoryId={movement.category_id}
+          categories={categories}
+          aria-expanded={open}
+          aria-controls={panelId}
+          aria-label={`${
+            movement.category_id === null ? "Sin clasificar" : categoryPath(movement.category_id, categories)
+          }. Cambiar la categoría de ${movement.description}`}
+        />
+        <span className="text-right text-sm tabular-nums">
           {isAbono ? "+" : ""}
           {formatCLP(movement.amount)}
         </span>
-      </button>
+      </div>
       {open && (
         <div id={panelId} className="border-t border-line px-4 pt-4 pb-5">
           <ClassifyForm movement={movement} categories={categories} pending={pending} onDone={onDone} />
@@ -208,7 +215,9 @@ function ClassifyForm({
 }) {
   const ids = { category: useId(), pattern: useId() };
   const [categoryId, setCategoryId] = useState<number | null>(movement.category_id);
-  const [mode, setMode] = useState<"rule" | "once">("rule");
+  // Si ya tiene categoría, lo más común es corregir solo este; si no tiene, conviene crear una regla.
+  const alreadyCategorized = movement.category_id !== null;
+  const [mode, setMode] = useState<"rule" | "once">(alreadyCategorized ? "once" : "rule");
   const [pattern, setPattern] = useState(movement.description);
 
   const categorize = useCategorizeMovement();
@@ -225,7 +234,9 @@ function ClassifyForm({
         : 0,
     [pending, movement.id, normalized, patternValid],
   );
-  const canSubmit = categoryId !== null && (mode === "once" || patternValid);
+  // "Solo este movimiento" con la misma categoría que ya tiene no cambia nada.
+  const unchanged = mode === "once" && categoryId === movement.category_id;
+  const canSubmit = categoryId !== null && !unchanged && (mode === "once" || patternValid);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -234,7 +245,7 @@ function ClassifyForm({
     if (mode === "once") {
       categorize.mutate(
         { movementId: movement.id, categoryId },
-        { onSuccess: () => onDone(`Movimiento clasificado en ${name}.`) },
+        { onSuccess: () => onDone(`Movimiento ${alreadyCategorized ? "movido a" : "clasificado en"} ${name}.`) },
       );
     } else {
       createRule.mutate(
@@ -305,7 +316,7 @@ function ClassifyForm({
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" variant="primary" disabled={!canSubmit} loading={mutation.isPending}>
-          {mode === "rule" ? "Crear regla" : "Clasificar"}
+          {mode === "rule" ? "Crear regla" : alreadyCategorized ? "Cambiar categoría" : "Clasificar"}
         </Button>
         {movement.categorized_by === "manual" && (
           <Button

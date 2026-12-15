@@ -30,6 +30,24 @@ export function groupCategories(categories: Category[]): { type: CategoryType; n
   })).filter((group) => group.nodes.length > 0);
 }
 
+/** Cantidad de tonos para los tags (la paleta categórica de index.css: --cat-1 a --cat-8). */
+const CATEGORY_HUES = 8;
+
+/**
+ * Tono fijo (1 a 8) de una categoría. Sale del id de su categoría principal, así que no cambia
+ * al crear otras categorías y las subcategorías comparten el tono de su padre.
+ */
+export function categoryHue(category: Category, categories: Category[]): number {
+  const byId = new Map(categories.map((item) => [item.id, item]));
+  let root = category;
+  while (root.parent_id !== null) {
+    const parent = byId.get(root.parent_id);
+    if (!parent) break;
+    root = parent;
+  }
+  return ((root.id - 1) % CATEGORY_HUES) + 1;
+}
+
 export function categoryPath(categoryId: number, categories: Category[]): string {
   const byId = new Map(categories.map((category) => [category.id, category]));
   const names: string[] = [];
