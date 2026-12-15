@@ -1,17 +1,21 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, Request
+from sqlalchemy import select
 from sqlalchemy.orm  import Session
 
 from app.db import get_session
+from app.models import Statement
 from app.parsers.base import (
     EncryptedPdfError,
     InvalidStatementError,
     StatementError,
     UnsupportedStatementError
 )
-from app.schemas import ImportResponse, StatementOut
+from app.routers.deps import SessionDep
+from app.schemas import ImportResponse, StatementOut, StatementSummary
 from app.services.importer import DuplicateStatementError, import_statement
+from app.services.summary import build_statement_summary
 
 router = APIRouter(prefix="/api/statements", tags=["cartolas"])
 
@@ -38,3 +42,17 @@ def upload_statement(file: UploadFile, request: Request, session: Annotated[Sess
         uncategorized_count=sum(1 for m in result.statement.movements if m.category_id is None),
         warnings=result.warnings
     )
+
+
+@router.get("")
+def list_statements(session: SessionDep) -> list[StatementOut]:
+    statements = session.scalars(select(Statement).order_by(Statement.period_start.desc()))
+    return [StatementOut.model_validate(statement) for statement in statements]
+
+
+@router.get("/{statement_id}/summary")
+def get_statement_summary(statement_id: int, session: SessionDep) -> StatementSummary:
+    statement = session.get(Statement, statement_id)
+    if statement is None:
+        raise HTTPException(404, f"No existe la cartola {statement_id}.")
+    return build_statement_summary(session, statement)

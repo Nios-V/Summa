@@ -87,3 +87,30 @@ class RuleCreated(BaseModel):
 
 class RulesRecalculated(BaseModel):
     updated_movements: int
+
+
+class CategorySpend(BaseModel):
+    category_id: int
+    name: str
+    amount: int  # Incluye lo de sus subcategorías.
+    percent: float  # Sobre el gasto total, no sobre la categoría padre.
+    subcategories: list["CategorySpend"] = []
+
+
+class UncategorizedSpend(BaseModel):
+    amount: int
+    percent: float
+    count: int
+
+
+class SpendingSummary(BaseModel):
+    total_spent: int  # Incluye los cargos sin clasificar.
+    total_income: int
+    total_saved: int
+    uncategorized_income: int  # Abonos sin clasificar: se informan aparte, no suman al ingreso.
+    categories: list[CategorySpend]
+    uncategorized: UncategorizedSpend
+
+
+class StatementSummary(SpendingSummary):
+    statement: StatementOut
