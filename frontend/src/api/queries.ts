@@ -129,6 +129,22 @@ export function useMarkSmallExpense() {
   });
 }
 
+/** Guarda la nota de un movimiento; null la borra. */
+export function useUpdateMovementNote() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ movementId, note }: { movementId: number; note: string | null }) =>
+      unwrap(
+        api.PATCH("/api/movements/{movement_id}", {
+          params: { path: { movement_id: movementId } },
+          body: { note },
+        }),
+      ),
+    // La nota no cambia montos: basta con refrescar los movimientos, no los resúmenes.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["movements"] }),
+  });
+}
+
 export function useResetMovementCategory() {
   const invalidate = useInvalidateMovements();
   return useMutation({

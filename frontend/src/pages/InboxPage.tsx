@@ -1,12 +1,13 @@
 import { useId, useMemo, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
-import { CircleCheck, RotateCcw } from "lucide-react";
+import { CircleCheck, RotateCcw, StickyNote } from "lucide-react";
 
 import {
   useCategories,
   useCategorizeMovement,
   useCreateRule,
   useMarkSmallExpense,
+  useUpdateMovementNote,
   useMovements,
   useResetMovementCategory,
   useStatements,
@@ -184,6 +185,13 @@ function MovementRow({
               {ORIGIN_LABELS[movement.categorized_by] ?? movement.categorized_by}
             </span>
           )}
+          {movement.note && (
+            <span className="mt-0.5 flex items-center gap-1.5 text-xs text-ink" title={movement.note}>
+              <StickyNote aria-hidden className="size-3 shrink-0 text-ink-2" />
+              <span className="sr-only">Nota: </span>
+              <span className="truncate">{movement.note}</span>
+            </span>
+          )}
         </span>
         <CategoryTag
           categoryId={movement.category_id}
@@ -202,6 +210,7 @@ function MovementRow({
       {open && (
         <div id={panelId} className="border-t border-line px-4 pt-4 pb-5">
           {movement.type === "cargo" && <SmallExpenseSwitch movement={movement} />}
+          <NoteEditor movement={movement} />
           <ClassifyForm movement={movement} categories={categories} pending={pending} onDone={onDone} />
         </div>
       )}
@@ -339,6 +348,59 @@ function ClassifyForm({
           </Button>
         )}
       </div>
+    </form>
+  );
+}
+
+function NoteEditor({ movement }: { movement: Movement }) {
+  const inputId = useId();
+  const [note, setNote] = useState(movement.note ?? "");
+  const [saved, setSaved] = useState(false);
+  const save = useUpdateMovementNote();
+
+  const trimmed = note.trim();
+  const dirty = trimmed !== (movement.note ?? "");
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    // Una nota vacía se guarda como null: así "sin nota" es siempre lo mismo.
+    save.mutate({ movementId: movement.id, note: trimmed || null }, { onSuccess: () => setSaved(true) });
+  }
+
+  return (
+    <form onSubmit={submit} className="mb-6 max-w-2xl border-b border-line pb-5">
+      <Field
+        label="Nota"
+        htmlFor={inputId}
+        hint="Sirve cuando el banco junta varias compras bajo el mismo nombre. Déjala vacía para borrarla."
+      >
+        <div className="flex gap-2">
+          <input
+            id={inputId}
+            value={note}
+            onChange={(event) => {
+              setNote(event.target.value);
+              setSaved(false);
+            }}
+            maxLength={200}
+            placeholder="Ej.: pan, bebidas y pilas"
+            className={inputClass}
+          />
+          <Button type="submit" disabled={!dirty} loading={save.isPending} className="shrink-0">
+            Guardar nota
+          </Button>
+        </div>
+      </Field>
+      {saved && !dirty && (
+        <p role="status" className="mt-2 text-sm text-success">
+          {movement.note ? "Nota guardada." : "Nota borrada."}
+        </p>
+      )}
+      {save.isError && (
+        <div className="mt-3">
+          <ErrorNotice error={save.error} />
+        </div>
+      )}
     </form>
   );
 }
