@@ -1,0 +1,354 @@
+import { useId, useMemo, useState, type FormEvent } from "react";
+import { Link, useSearchParams } from "react-router";
+import { CircleCheck, RotateCcw } from "lucide-react";
+
+import {
+  useCategories,
+  useCategorizeMovement,
+  useCreateRule,
+  useMovements,
+  useResetMovementCategory,
+  useStatements,
+  type Category,
+  type Movement,
+} from "../api/queries";
+import { Button, CategorySelect, EmptyState, ErrorNotice, Field, PageHeader, Panel, SkeletonRows, inputClass } from "../components/ui";
+import { categoryPath } from "../lib/categories";
+import { formatCLP, formatPeriod, formatShortDate } from "../lib/format";
+
+const ORIGIN_LABELS: Record<string, string> = {
+  manual: "a mano",
+  regla_usuario: "tu regla",
+  regla_base: "regla base",
+};
+
+export function InboxPage() {
+  const [params, setParams] = useSearchParams();
+  const statementParam = params.get("cartola");
+  const statementId = statementParam ? Number(statementParam) : undefined;
+  const showAll = params.get("ver") === "todos";
+
+  const statements = useStatements();
+  const categories = useCategories();
+  const movements = useMovements({ statementId, uncategorized: !showAll });
+
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  function updateParam(key: string, value: string | null) {
+    const next = new URLSearchParams(params);
+    if (value === null) next.delete(key);
+    else next.set(key, value);
+    setParams(next, { replace: true });
+    setOpenId(null);
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Bandeja"
+        description="Los movimientos que ninguna regla reconoce. Clasifícalos y crea una regla: el próximo mes se clasificarán solos."
+      />
+
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div role="group" aria-label="Qué movimientos ver" className="flex rounded-md border border-line bg-surface p-0.5">
+          <FilterButton active={!showAll} onClick={() => updateParam("ver", null)}>
+            Sin clasificar
+          </FilterButton>
+          <FilterButton active={showAll} onClick={() => updateParam("ver", "todos")}>
+            Todos
+          </FilterButton>
+        </div>
+        <select
+          aria-label="Cartola"
+          value={statementParam ?? ""}
+          onChange={(event) => updateParam("cartola", event.target.value || null)}
+          className={`${inputClass} w-auto`}
+        >
+          <option value="">Todas las cartolas</option>
+          {statements.data?.map((statement) => (
+            <option key={statement.id} value={statement.id}>
+              {formatPeriod(statement.period_start, statement.period_end)} · N° {statement.statement_number}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {notice && (
+        <div role="status" className="mb-4 flex items-center gap-2.5 rounded-lg bg-success-wash px-4 py-2.5 text-sm">
+          <CircleCheck aria-hidden className="size-4 shrink-0 text-success" />
+          <p className="flex-1">{notice}</p>
+          <button type="button" onClick={() => setNotice(null)} className="text-ink-2 hover:text-ink">
+            Cerrar
+          </button>
+        </div>
+      )}
+
+      <Panel>
+        {(movements.isPending || categories.isPending) && <SkeletonRows rows={6} />}
+        {movements.isError && (
+          <div className="p-4">
+            <ErrorNotice error={movements.error} onRetry={() => movements.refetch()} />
+          </div>
+        )}
+        {categories.isError && (
+          <div className="p-4">
+            <ErrorNotice error={categories.error} onRetry={() => categories.refetch()} />
+          </div>
+        )}
+        {movements.data && categories.data && movements.data.length === 0 && (
+          showAll ? (
+            <EmptyState icon={<CircleCheck />} title="No hay movimientos">
+              Sube una cartola en <Link to="/cartolas" className="text-accent underline underline-offset-4">Cartolas</Link> para
+              empezar.
+            </EmptyState>
+          ) : (
+            <EmptyState icon={<CircleCheck />} title="Bandeja en cero">
+              Todo está clasificado. Cuando importes otra cartola, lo que ninguna regla reconozca aparecerá aquí.
+            </EmptyState>
+          )
+        )}
+        {movements.data && categories.data && movements.data.length > 0 && (
+          <ul className="divide-y divide-line">
+            {movements.data.map((movement) => (
+              <MovementRow
+                key={movement.id}
+                movement={movement}
+                categories={categories.data}
+                pending={showAll ? [] : movements.data}
+                open={openId === movement.id}
+                onToggle={() => setOpenId(openId === movement.id ? null : movement.id)}
+                onDone={(message) => {
+                  setOpenId(null);
+                  setNotice(message);
+                }}
+              />
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </>
+  );
+}
+
+function FilterButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`h-8 rounded px-3 text-sm transition-colors duration-150 ${active ? "bg-panel font-medium text-ink" : "text-ink-2 hover:text-ink"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function MovementRow({
+  movement,
+  categories,
+  pending,
+  open,
+  onToggle,
+  onDone,
+}: {
+  movement: Movement;
+  categories: Category[];
+  pending: Movement[];
+  open: boolean;
+  onToggle: () => void;
+  onDone: (message: string) => void;
+}) {
+  const panelId = useId();
+  const isAbono = movement.type === "abono";
+
+  return (
+    <li className={open ? "bg-panel/40" : ""}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={onToggle}
+        className="grid w-full grid-cols-[4.5rem_1fr_auto] items-center gap-4 px-4 py-3 text-left transition-colors duration-150 hover:bg-panel/60"
+      >
+        <span className="text-sm text-ink-2 tabular-nums">{formatShortDate(movement.date)}</span>
+        <span className="min-w-0">
+          <span className="block truncate text-sm">{movement.description}</span>
+          {movement.category_id !== null && (
+            <span className="block truncate text-xs text-ink-2">
+              {categoryPath(movement.category_id, categories)}
+              {movement.categorized_by && ` · ${ORIGIN_LABELS[movement.categorized_by] ?? movement.categorized_by}`}
+            </span>
+          )}
+        </span>
+        <span className="text-sm tabular-nums">
+          {isAbono ? "+" : ""}
+          {formatCLP(movement.amount)}
+        </span>
+      </button>
+      {open && (
+        <div id={panelId} className="border-t border-line px-4 pt-4 pb-5">
+          <ClassifyForm movement={movement} categories={categories} pending={pending} onDone={onDone} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+function ClassifyForm({
+  movement,
+  categories,
+  pending,
+  onDone,
+}: {
+  movement: Movement;
+  categories: Category[];
+  pending: Movement[];
+  onDone: (message: string) => void;
+}) {
+  const ids = { category: useId(), pattern: useId() };
+  const [categoryId, setCategoryId] = useState<number | null>(movement.category_id);
+  const [mode, setMode] = useState<"rule" | "once">("rule");
+  const [pattern, setPattern] = useState(movement.description);
+
+  const categorize = useCategorizeMovement();
+  const createRule = useCreateRule();
+  const reset = useResetMovementCategory();
+  const mutation = mode === "rule" ? createRule : categorize;
+
+  const normalized = pattern.trim().toUpperCase();
+  const patternValid = normalized.length > 0 && movement.description.toUpperCase().includes(normalized);
+  const alsoMatches = useMemo(
+    () =>
+      patternValid
+        ? pending.filter((other) => other.id !== movement.id && other.description.toUpperCase().includes(normalized)).length
+        : 0,
+    [pending, movement.id, normalized, patternValid],
+  );
+  const canSubmit = categoryId !== null && (mode === "once" || patternValid);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (categoryId === null) return;
+    const name = categoryPath(categoryId, categories);
+    if (mode === "once") {
+      categorize.mutate(
+        { movementId: movement.id, categoryId },
+        { onSuccess: () => onDone(`Movimiento clasificado en ${name}.`) },
+      );
+    } else {
+      createRule.mutate(
+        { pattern: normalized, category_id: categoryId, movement_id: movement.id },
+        {
+          onSuccess: (result) =>
+            onDone(
+              `Regla «${result.rule.pattern}» → ${name}. ${
+                result.updated_movements === 1 ? "1 movimiento cambió" : `${result.updated_movements} movimientos cambiaron`
+              } de categoría.`,
+            ),
+        },
+      );
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="grid max-w-2xl gap-5">
+      <Field label="Categoría" htmlFor={ids.category}>
+        <CategorySelect id={ids.category} categories={categories} value={categoryId} onChange={setCategoryId} />
+      </Field>
+
+      <fieldset className="grid gap-2.5">
+        <legend className="mb-1 text-sm font-medium">¿A qué se aplica?</legend>
+        <ModeOption checked={mode === "rule"} onChange={() => setMode("rule")} title="Crear una regla">
+          Este movimiento y todos los que contengan el texto, incluso los de meses anteriores (salvo los que corregiste a mano).
+        </ModeOption>
+        <ModeOption checked={mode === "once"} onChange={() => setMode("once")} title="Solo este movimiento">
+          Para casos que no se repiten, como un pago por WEBPAY. Ninguna regla lo volverá a cambiar.
+        </ModeOption>
+      </fieldset>
+
+      {mode === "rule" && (
+        <Field
+          label="Texto que reconoce la regla"
+          htmlFor={ids.pattern}
+          hint={
+            patternValid ? (
+              <>
+                Recorta lo que identifica al comercio, sin comuna ni país.
+                {alsoMatches > 0 && (
+                  <strong className="ml-1 font-medium text-ink">
+                    También clasificará {alsoMatches === 1 ? "otro movimiento" : `otros ${alsoMatches} movimientos`} de la bandeja.
+                  </strong>
+                )}
+              </>
+            ) : (
+              <span className="text-danger">El texto tiene que aparecer en la descripción del movimiento.</span>
+            )
+          }
+        >
+          <input
+            id={ids.pattern}
+            value={pattern}
+            onChange={(event) => setPattern(event.target.value)}
+            aria-invalid={!patternValid}
+            spellCheck={false}
+            className={`${inputClass} font-mono uppercase`}
+          />
+          <p className="text-sm text-ink-2">
+            <Highlight text={movement.description} match={patternValid ? normalized : ""} />
+          </p>
+        </Field>
+      )}
+
+      {mutation.isError && <ErrorNotice error={mutation.error} />}
+      {reset.isError && <ErrorNotice error={reset.error} />}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" variant="primary" disabled={!canSubmit} loading={mutation.isPending}>
+          {mode === "rule" ? "Crear regla" : "Clasificar"}
+        </Button>
+        {movement.categorized_by === "manual" && (
+          <Button
+            type="button"
+            variant="ghost"
+            loading={reset.isPending}
+            onClick={() =>
+              reset.mutate(movement.id, { onSuccess: () => onDone("Listo: las reglas vuelven a decidir este movimiento.") })
+            }
+          >
+            <RotateCcw aria-hidden className="size-4" />
+            Volver a automático
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function ModeOption({ checked, onChange, title, children }: { checked: boolean; onChange: () => void; title: string; children: string }) {
+  return (
+    <label
+      className={`flex cursor-pointer gap-3 rounded-md border px-3.5 py-3 transition-colors duration-150 ${
+        checked ? "border-accent bg-accent-wash/60" : "border-line bg-surface hover:border-axis"
+      }`}
+    >
+      <input type="radio" checked={checked} onChange={onChange} className="mt-1" />
+      <span>
+        <span className="block text-sm font-medium">{title}</span>
+        <span className="block text-sm text-ink-2">{children}</span>
+      </span>
+    </label>
+  );
+}
+
+function Highlight({ text, match }: { text: string; match: string }) {
+  const start = match ? text.toUpperCase().indexOf(match) : -1;
+  if (start < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, start)}
+      <mark className="rounded-sm bg-accent-wash px-0.5 text-ink">{text.slice(start, start + match.length)}</mark>
+      {text.slice(start + match.length)}
+    </>
+  );
+}
