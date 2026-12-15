@@ -2,11 +2,22 @@ from fastapi import FastAPI, Response, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.db import engine
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
+from app.categorization.catalog import  load_catalog, sync_base_categories
+from app.db import engine, SessionLocal
 
 from app.routers import statements
 
-app = FastAPI(title="Summa API")
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    with SessionLocal() as session:
+        app.state.base_rules = sync_base_categories(session, load_catalog())
+    yield
+
+
+app = FastAPI(title="Summa API", lifespan=lifespan)
 
 app.include_router(statements.router)
 

@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, Request
 from sqlalchemy.orm  import Session
 
 from app.db import get_session
@@ -23,11 +23,11 @@ ERROR_STATUS: dict[type[StatementError], int] = {
 }
 
 @router.post("", status_code=201)
-def upload_statement(file: UploadFile, session: Annotated[Session, Depends(get_session)]) -> ImportResponse:
+def upload_statement(file: UploadFile, request: Request, session: Annotated[Session, Depends(get_session)]) -> ImportResponse:
     data =  file.file.read()
 
     try:
-        result = import_statement(session, data)
+        result = import_statement(session, data, request.app.state.base_rules)
     except StatementError as error:
         status_code = ERROR_STATUS.get(type(error), 400)
         raise HTTPException(status_code=status_code, detail=str(error)) from error
@@ -35,5 +35,6 @@ def upload_statement(file: UploadFile, session: Annotated[Session, Depends(get_s
     return ImportResponse(
         statement=StatementOut.model_validate(result.statement),
         movement_count=len(result.statement.movements),
+        uncategorized_count=sum(1 for m in result.statement.movements if m.category_id is None),
         warnings=result.warnings
     )

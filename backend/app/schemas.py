@@ -19,4 +19,5 @@ class StatementOut(BaseModel):
 class ImportResponse(BaseModel):
     statement: StatementOut
     movement_count: int
+    uncategorized_count: int
     warnings: list[str]

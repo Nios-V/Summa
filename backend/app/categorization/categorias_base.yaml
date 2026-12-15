@@ -1,0 +1,74 @@
+# Categorías y reglas base de Summa.
+# Una regla calza si su texto aparece en la descripción (sin importar mayúsculas).
+# Si calzan varias, gana la más larga: las genéricas cortas, las específicas largas.
+# Solo reglas genéricas: nada de nombres de personas, esas van en la base de datos.
+# Las subcategorías no llevan "tipo": heredan el de su categoría padre.
+
+categorias:
+  - nombre: Supermercado
+    tipo: gasto
+    reglas: [LIDER, UNIMARC, JUMBO, SANTA ISABEL, TOTTUS, EKONO, ACUENTA, MINIMARKET]
+
+  - nombre: Comida y restaurantes
+    tipo: gasto
+    reglas: [FUDO, MCDONALD, BURGER KING, "-BK ", STARBUCKS, GRIDO]
+    subcategorias:
+      - nombre: Delivery
+        reglas: [UBER EATS, RAPPI, PEDIDOSYA]
+
+  - nombre: Transporte
+    tipo: gasto
+    reglas: [UBER, CABIFY, DIDI, COPEC, SHELL, ARAMCO]
+
+  - nombre: Suscripciones
+    tipo: gasto
+    reglas: [NETFLIX, SPOTIFY, DISNEY PLUS, YOUTUBE, ANTHROPIC, OPENAI, AMAZON PRIME]
+
+  - nombre: Compras
+    tipo: gasto
+    reglas: [MERCADOLIBRE, FALABELLA, PARIS, RIPLEY, ALIEXPRESS, AMAZON, TEMU, SHEIN]
+
+  - nombre: Hogar
+    tipo: gasto
+    reglas: [FERRETERIA, SODIMAC, HOMECENTER]
+
+  - nombre: Mascotas
+    tipo: gasto
+    reglas: [VETERINARI, SUPERZOO]
+
+  - nombre: Salud
+    tipo: gasto
+    reglas: [FARMACIA, CRUZ VERDE, SALCOBRAND, AHUMADA, CLINICA]
+
+  - nombre: Educación
+    tipo: gasto
+    reglas: [UDEMY, PLATZI, COURSERA, DEVTALLES, LIBRERIA]
+
+  - nombre: Pago tarjeta de crédito
+    tipo: gasto
+    reglas: [PAC CMR FALABELLA]
+
+  - nombre: Impuestos y trámites
+    tipo: gasto
+    reglas: [TESORERIA, REGISTRO CIVIL]
+
+  - nombre: Transferencias a personas
+    tipo: gasto
+    reglas: [TRANSF. PARA]
+
+  - nombre: Otros
+    tipo: gasto
+
+  - nombre: Sueldo
+    tipo: ingreso
+
+  - nombre: Transferencias recibidas
+    tipo: ingreso
+    reglas: [TRANSF. DE]
+
+  - nombre: Inversiones
+    tipo: ahorro
+    reglas: [TRANSF. PARA FINTUAL]
+
+  - nombre: Entre mis cuentas
+    tipo: transferencia_interna

@@ -1,5 +1,6 @@
 from  dataclasses import dataclass
 
+from app.categorization.matcher import CompiledRule, categorize, load_user_rules
 from sqlalchemy  import select
 from sqlalchemy.orm import Session
 
@@ -31,10 +32,10 @@ def find_balance_mismatches(parsed: ParsedStatement) -> list[str]:
                 f"Fila {position}: el saldo debería ser {expected} y la  cartola dice {movement.balance}"
             )
             expected = movement.balance
-        if expected != parsed.closing_balance:
-            warnings.append(
-                f"El saldo final debería ser {expected} y la cartola dice {parsed.closing_balance}"
-            )
+    if expected != parsed.closing_balance:
+        warnings.append(
+            f"El saldo final debería ser {expected} y la cartola dice {parsed.closing_balance}"
+        )
     return warnings
 
 def find_existing(session: Session, parsed: ParsedStatement) -> Statement | None:
@@ -47,7 +48,7 @@ def find_existing(session: Session, parsed: ParsedStatement) -> Statement | None
         )
     )
 
-def import_statement(session: Session, data: bytes) -> ImportResult:
+def import_statement(session: Session, data: bytes, base_rules: list[CompiledRule]) -> ImportResult:
     parsed = find_parser(data).parse(data)
 
     existing = find_existing(session, parsed)
@@ -75,6 +76,11 @@ def import_statement(session: Session, data: bytes) -> ImportResult:
             for position, movement in enumerate(parsed.movements, start=1)
         ],
     )
+    
+    rules = load_user_rules(session) + base_rules
+    for movement in statement.movements:
+        categorize(movement, rules)
+
     session.add(statement)
     session.commit()
     return ImportResult(statement=statement, warnings=find_balance_mismatches(parsed=parsed))
