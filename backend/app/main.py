@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from app.categorization.catalog import  load_catalog, sync_base_categories
 from app.db import engine, SessionLocal
 
-from app.routers import statements
+from app.routers import categories, movements, rules, statements
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
@@ -20,6 +20,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 app = FastAPI(title="Summa API", lifespan=lifespan)
 
 app.include_router(statements.router)
+app.include_router(categories.router)
+app.include_router(movements.router)
+app.include_router(rules.router)
 
 
 @app.get("/api/health")

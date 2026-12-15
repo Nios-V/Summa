@@ -108,6 +108,6 @@ class Rule(Base):
     __tablename__ = "rules"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    pattern: Mapped[str]
+    pattern: Mapped[str] = mapped_column(unique=True)  # Se guarda en mayúsculas.
     category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

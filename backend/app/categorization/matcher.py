@@ -25,9 +25,30 @@ def load_user_rules(session: Session) -> list[CompiledRule]:
     ]
 
 
+def all_rules(session: Session, base_rules: list[CompiledRule]) -> list[CompiledRule]:
+    return load_user_rules(session) + base_rules
+
+
 def categorize(movement: Movement, rules: list[CompiledRule]) -> None:
     if movement.categorized_by == CategorizedBy.MANUAL:
         return
     rule = pick_rule(movement.description, rules)
     movement.category_id = rule.category_id if rule else None
     movement.categorized_by = rule.source.value if rule else None
+
+
+def recategorize_all(session: Session, rules: list[CompiledRule]) -> int:
+    """Vuelve a aplicar las reglas a todo lo importado, salvo lo corregido a mano.
+
+    Devuelve cuántos movimientos cambiaron de categoría.
+    """
+    # IS DISTINCT FROM también incluye los NULL; un "!=" normal los dejaría fuera.
+    movements = session.scalars(
+        select(Movement).where(Movement.categorized_by.is_distinct_from(CategorizedBy.MANUAL.value))
+    )
+    changed = 0
+    for movement in movements:
+        before = movement.category_id
+        categorize(movement, rules)
+        changed += movement.category_id != before
+    return changed

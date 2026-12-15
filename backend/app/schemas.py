@@ -1,6 +1,11 @@
-from datetime import date
+from datetime import date, datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, StringConstraints
+
+from app.models import CategoryType
+
+NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class StatementOut(BaseModel):
@@ -21,3 +26,64 @@ class ImportResponse(BaseModel):
     movement_count: int
     uncategorized_count: int
     warnings: list[str]
+
+
+class CategoryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    type: CategoryType
+    parent_id: int | None
+    is_default: bool
+
+
+class CategoryCreate(BaseModel):
+    name: NonEmptyText
+    parent_id: int | None = None
+    type: CategoryType | None = None  # Solo para categorías principales: las subcategorías lo heredan.
+
+
+class MovementOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    statement_id: int
+    position: int
+    date: date
+    description: str
+    type: str
+    amount: int
+    balance: int
+    category_id: int | None
+    categorized_by: str | None
+    note: str | None
+
+
+class MovementUpdate(BaseModel):
+    category_id: int | None = None
+    note: str | None = None
+
+
+class RuleOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    pattern: str
+    category_id: int
+    created_at: datetime
+
+
+class RuleCreate(BaseModel):
+    pattern: NonEmptyText
+    category_id: int
+    movement_id: int | None = None  # El movimiento desde el que se crea la regla, si lo hay.
+
+
+class RuleCreated(BaseModel):
+    rule: RuleOut
+    updated_movements: int
+
+
+class RulesRecalculated(BaseModel):
+    updated_movements: int
