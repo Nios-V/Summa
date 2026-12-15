@@ -89,7 +89,7 @@ export interface paths {
         head?: never;
         /**
          * Update Movement
-         * @description Corrección manual: fija la categoría de este movimiento y ninguna regla la vuelve a tocar.
+         * @description Corrección manual de un movimiento: su categoría (ninguna regla la vuelve a tocar), la nota o la marca de gasto hormiga.
          */
         patch: operations["update_movement_api_movements__movement_id__patch"];
         trace?: never;
@@ -261,6 +261,8 @@ export interface components {
             categorized_by: string | null;
             /** Note */
             note: string | null;
+            /** Is Small Expense */
+            is_small_expense: boolean;
         };
         /** MovementUpdate */
         MovementUpdate: {
@@ -268,6 +270,8 @@ export interface components {
             category_id?: number | null;
             /** Note */
             note?: string | null;
+            /** Is Small Expense */
+            is_small_expense?: boolean | null;
         };
         /** RuleCreate */
         RuleCreate: {
@@ -302,6 +306,18 @@ export interface components {
         RulesRecalculated: {
             /** Updated Movements */
             updated_movements: number;
+        };
+        /**
+         * SmallExpenses
+         * @description Gastos hormiga: ya están sumados en sus categorías; esto es una vista aparte, no se suma de nuevo.
+         */
+        SmallExpenses: {
+            /** Amount */
+            amount: number;
+            /** Percent */
+            percent: number;
+            /** Count */
+            count: number;
         };
         /** StatementOut */
         StatementOut: {
@@ -341,6 +357,7 @@ export interface components {
             /** Categories */
             categories: components["schemas"]["CategorySpend"][];
             uncategorized: components["schemas"]["UncategorizedSpend"];
+            small_expenses: components["schemas"]["SmallExpenses"];
             statement: components["schemas"]["StatementOut"];
         };
         /** UncategorizedSpend */

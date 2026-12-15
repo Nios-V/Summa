@@ -8,6 +8,7 @@ from app.models import Category, CategoryType, Movement, Statement
 from app.parsers.base import MovementType
 from app.schemas import (
     CategorySpend,
+    SmallExpenses,
     SpendingSummary,
     StatementOut,
     StatementSummary,
@@ -17,12 +18,13 @@ from app.schemas import (
 
 @dataclass(frozen=True)
 class GroupTotal:
-    """Una fila del GROUP BY: suma de los movimientos de una categoría y un tipo."""
+    """Una fila del GROUP BY: suma de los movimientos de una categoría, un tipo y una marca de gasto hormiga."""
 
     category_id: int | None
     movement_type: MovementType
     amount: int
     count: int
+    small_expense: bool = False
 
 
 @dataclass(frozen=True)
@@ -49,8 +51,15 @@ def signed_amount(group: GroupTotal, category_type: CategoryType) -> int:
 def summarize(groups: list[GroupTotal], categories: dict[int, CategoryInfo]) -> SpendingSummary:
     net: dict[int, int] = defaultdict(int)
     uncategorized_spent = uncategorized_count = uncategorized_income = 0
+    small_spent = small_count = 0
 
     for group in groups:
+        # Los gastos hormiga se cuentan solo si suman al gasto total: sin clasificar o en una categoría de gasto.
+        counts_as_spending = group.category_id is None or categories[group.category_id].type == CategoryType.GASTO
+        if group.small_expense and group.movement_type == MovementType.CARGO and counts_as_spending:
+            small_spent += group.amount
+            small_count += group.count
+
         if group.category_id is None:
             if group.movement_type == MovementType.CARGO:
                 uncategorized_spent += group.amount
@@ -101,6 +110,11 @@ def summarize(groups: list[GroupTotal], categories: dict[int, CategoryInfo]) -> 
             percent=percent(uncategorized_spent, total_spent),
             count=uncategorized_count,
         ),
+        small_expenses=SmallExpenses(
+            amount=small_spent,
+            percent=percent(small_spent, total_spent),
+            count=small_count,
+        ),
     )
 
 
@@ -111,14 +125,20 @@ def sort_by_amount(items: list[CategorySpend]) -> list[CategorySpend]:
 
 def load_groups(session: Session, statement_id: int) -> list[GroupTotal]:
     rows = session.execute(
-        select(Movement.category_id, Movement.type, func.sum(Movement.amount), func.count())
+        select(
+            Movement.category_id,
+            Movement.type,
+            Movement.is_small_expense,
+            func.sum(Movement.amount),
+            func.count(),
+        )
         .where(Movement.statement_id == statement_id)
-        .group_by(Movement.category_id, Movement.type)
+        .group_by(Movement.category_id, Movement.type, Movement.is_small_expense)
     )
     # En Postgres, SUM de un BIGINT devuelve NUMERIC (Decimal en Python): por eso el int().
     return [
-        GroupTotal(category_id, MovementType(movement_type), int(total), count)
-        for category_id, movement_type, total, count in rows
+        GroupTotal(category_id, MovementType(movement_type), int(total), count, small_expense)
+        for category_id, movement_type, small_expense, total, count in rows
     ]
 
 

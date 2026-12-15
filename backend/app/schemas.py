@@ -58,11 +58,13 @@ class MovementOut(BaseModel):
     category_id: int | None
     categorized_by: str | None
     note: str | None
+    is_small_expense: bool
 
 
 class MovementUpdate(BaseModel):
     category_id: int | None = None
     note: str | None = None
+    is_small_expense: bool | None = None
 
 
 class RuleOut(BaseModel):
@@ -103,6 +105,14 @@ class UncategorizedSpend(BaseModel):
     count: int
 
 
+class SmallExpenses(BaseModel):
+    """Gastos hormiga: ya están sumados en sus categorías; esto es una vista aparte, no se suma de nuevo."""
+
+    amount: int
+    percent: float  # Sobre el gasto total.
+    count: int
+
+
 class SpendingSummary(BaseModel):
     total_spent: int  # Incluye los cargos sin clasificar.
     total_income: int
@@ -110,6 +120,7 @@ class SpendingSummary(BaseModel):
     uncategorized_income: int  # Abonos sin clasificar: se informan aparte, no suman al ingreso.
     categories: list[CategorySpend]
     uncategorized: UncategorizedSpend
+    small_expenses: SmallExpenses
 
 
 class StatementSummary(SpendingSummary):

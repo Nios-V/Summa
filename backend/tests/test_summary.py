@@ -121,3 +121,34 @@ def test_categorias_ordenadas_de_mayor_a_menor():
     )
 
     assert [category.name for category in summary.categories] == ["Compras", "Comida"]
+
+
+def test_los_gastos_hormiga_se_informan_aparte_sin_sumarse_de_nuevo():
+    summary = summarize(
+        [
+            GroupTotal(1, CARGO, 40_000, 2),
+            GroupTotal(1, CARGO, 10_000, 4, small_expense=True),
+            GroupTotal(None, CARGO, 2_000, 1, small_expense=True),
+        ],
+        CATEGORIES,
+    )
+
+    # El café hormiga sigue sumando en Comida y en el total.
+    assert by_name(summary)["Comida"].amount == 50_000
+    assert summary.total_spent == 52_000
+    assert summary.small_expenses.amount == 12_000
+    assert summary.small_expenses.count == 5
+    assert summary.small_expenses.percent == 23.1
+
+
+def test_un_gasto_hormiga_fuera_del_gasto_no_cuenta():
+    summary = summarize(
+        [
+            GroupTotal(3, CARGO, 10_000, 1),
+            GroupTotal(5, CARGO, 5_000, 1, small_expense=True),
+        ],
+        CATEGORIES,
+    )
+
+    assert summary.small_expenses.amount == 0
+    assert summary.small_expenses.percent == 0.0

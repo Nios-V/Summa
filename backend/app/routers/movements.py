@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.categorization.matcher import all_rules, categorize
 from app.models import CategorizedBy, Category, Movement
+from app.parsers.base import MovementType
 from app.routers.deps import BaseRulesDep, SessionDep
 from app.schemas import MovementOut, MovementUpdate
 
@@ -33,7 +34,7 @@ def list_movements(
 
 @router.patch("/{movement_id}")
 def update_movement(movement_id: int, body: MovementUpdate, session: SessionDep) -> MovementOut:
-    """Corrección manual: fija la categoría de este movimiento y ninguna regla la vuelve a tocar."""
+    """Corrección manual de un movimiento: su categoría (ninguna regla la vuelve a tocar), la nota o la marca de gasto hormiga."""
     movement = get_movement_or_404(session, movement_id)
 
     # model_fields_set distingue "no mandé el campo" de "lo mandé vacío".
@@ -49,6 +50,11 @@ def update_movement(movement_id: int, body: MovementUpdate, session: SessionDep)
 
     if "note" in body.model_fields_set:
         movement.note = body.note
+
+    if body.is_small_expense is not None:
+        if body.is_small_expense and movement.type != MovementType.CARGO:
+            raise HTTPException(422, "Solo un cargo puede ser gasto hormiga.")
+        movement.is_small_expense = body.is_small_expense
 
     session.commit()
     return MovementOut.model_validate(movement)

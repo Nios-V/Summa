@@ -244,7 +244,7 @@
           "movimientos"
         ],
         "summary": "Update Movement",
-        "description": "Corrección manual: fija la categoría de este movimiento y ninguna regla la vuelve a tocar.",
+        "description": "Corrección manual de un movimiento: su categoría (ninguna regla la vuelve a tocar), la nota o la marca de gasto hormiga.",
         "operationId": "update_movement_api_movements__movement_id__patch",
         "parameters": [
           {
@@ -710,6 +710,10 @@
               }
             ],
             "title": "Note"
+          },
+          "is_small_expense": {
+            "type": "boolean",
+            "title": "Is Small Expense"
           }
         },
         "type": "object",
@@ -724,7 +728,8 @@
           "balance",
           "category_id",
           "categorized_by",
-          "note"
+          "note",
+          "is_small_expense"
         ],
         "title": "MovementOut"
       },
@@ -751,6 +756,17 @@
               }
             ],
             "title": "Note"
+          },
+          "is_small_expense": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Small Expense"
           }
         },
         "type": "object",
@@ -845,6 +861,30 @@
         ],
         "title": "RulesRecalculated"
       },
+      "SmallExpenses": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "percent": {
+            "type": "number",
+            "title": "Percent"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "percent",
+          "count"
+        ],
+        "title": "SmallExpenses",
+        "description": "Gastos hormiga: ya están sumados en sus categorías; esto es una vista aparte, no se suma de nuevo."
+      },
       "StatementOut": {
         "properties": {
           "id": {
@@ -923,6 +963,9 @@
           "uncategorized": {
             "$ref": "#/components/schemas/UncategorizedSpend"
           },
+          "small_expenses": {
+            "$ref": "#/components/schemas/SmallExpenses"
+          },
           "statement": {
             "$ref": "#/components/schemas/StatementOut"
           }
@@ -935,6 +978,7 @@
           "uncategorized_income",
           "categories",
           "uncategorized",
+          "small_expenses",
           "statement"
         ],
         "title": "StatementSummary"

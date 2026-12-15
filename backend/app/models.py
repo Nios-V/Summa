@@ -8,6 +8,7 @@ from sqlalchemy import (
     ForeignKey,
     MetaData,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -87,6 +88,8 @@ class Movement(Base):
         CheckConstraint(check_in("type", MovementType), name="type"),
         CheckConstraint("amount > 0", name="amount_positive"),
         CheckConstraint(check_in("categorized_by", CategorizedBy), name="categorized_by"),
+        # Un gasto hormiga es una compra chica: un abono no puede serlo.
+        CheckConstraint(f"NOT is_small_expense OR type = '{MovementType.CARGO.value}'", name="small_expense_cargo"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -100,6 +103,8 @@ class Movement(Base):
     category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id"))
     categorized_by: Mapped[str | None]
     note: Mapped[str | None]
+    # Gasto hormiga: marca que pone solo el usuario, aparte de la categoría. Las reglas no la tocan.
+    is_small_expense: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     statement: Mapped[Statement] = relationship(back_populates="movements")
 

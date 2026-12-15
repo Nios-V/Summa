@@ -114,6 +114,21 @@ export function useCategorizeMovement() {
   });
 }
 
+/** Marca o desmarca un cargo como gasto hormiga. No cambia su categoría. */
+export function useMarkSmallExpense() {
+  const invalidate = useInvalidateMovements();
+  return useMutation({
+    mutationFn: ({ movementId, isSmallExpense }: { movementId: number; isSmallExpense: boolean }) =>
+      unwrap(
+        api.PATCH("/api/movements/{movement_id}", {
+          params: { path: { movement_id: movementId } },
+          body: { is_small_expense: isSmallExpense },
+        }),
+      ),
+    onSuccess: invalidate,
+  });
+}
+
 export function useResetMovementCategory() {
   const invalidate = useInvalidateMovements();
   return useMutation({

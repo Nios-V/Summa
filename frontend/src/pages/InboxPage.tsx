@@ -6,6 +6,7 @@ import {
   useCategories,
   useCategorizeMovement,
   useCreateRule,
+  useMarkSmallExpense,
   useMovements,
   useResetMovementCategory,
   useStatements,
@@ -172,7 +173,12 @@ function MovementRow({
       >
         <span className="text-sm text-ink-2 tabular-nums">{formatShortDate(movement.date)}</span>
         <span className="min-w-0">
-          <span className="block truncate text-sm">{movement.description}</span>
+          <span className="flex items-center gap-2">
+            <span className="truncate text-sm">{movement.description}</span>
+            {movement.is_small_expense && (
+              <span className="shrink-0 rounded bg-panel px-1.5 py-px text-xs text-ink-2">Hormiga</span>
+            )}
+          </span>
           {movement.categorized_by && (
             <span className="block truncate text-xs text-ink-2">
               {ORIGIN_LABELS[movement.categorized_by] ?? movement.categorized_by}
@@ -195,6 +201,7 @@ function MovementRow({
       </div>
       {open && (
         <div id={panelId} className="border-t border-line px-4 pt-4 pb-5">
+          {movement.type === "cargo" && <SmallExpenseSwitch movement={movement} />}
           <ClassifyForm movement={movement} categories={categories} pending={pending} onDone={onDone} />
         </div>
       )}
@@ -333,6 +340,51 @@ function ClassifyForm({
         )}
       </div>
     </form>
+  );
+}
+
+/** Se guarda apenas se cambia: es una marca aparte de la categoría, no parte del formulario de clasificar. */
+function SmallExpenseSwitch({ movement }: { movement: Movement }) {
+  const labelId = useId();
+  const mark = useMarkSmallExpense();
+  const checked = mark.isPending ? !movement.is_small_expense : movement.is_small_expense;
+
+  return (
+    <div className="mb-6 max-w-2xl border-b border-line pb-5">
+      <div className="flex items-start gap-3">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={checked}
+          aria-labelledby={labelId}
+          disabled={mark.isPending}
+          onClick={() => mark.mutate({ movementId: movement.id, isSmallExpense: !movement.is_small_expense })}
+          className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-150 disabled:opacity-60 ${
+            checked ? "bg-accent" : "bg-axis"
+          }`}
+        >
+          <span
+            aria-hidden
+            className={`size-4 rounded-full bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.2)] transition-transform duration-150 ${
+              checked ? "translate-x-4.5" : "translate-x-0.5"
+            }`}
+          />
+        </button>
+        <div>
+          <p id={labelId} className="text-sm font-medium">
+            Gasto hormiga
+          </p>
+          <p className="text-sm text-ink-2">
+            Una compra chica que se repite. Sigue en su categoría y además se suma aparte en el resumen.
+          </p>
+        </div>
+      </div>
+      {mark.isError && (
+        <div className="mt-3">
+          <ErrorNotice error={mark.error} />
+        </div>
+      )}
+    </div>
   );
 }
 

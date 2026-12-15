@@ -53,6 +53,15 @@ function Summary({ statementId }: { statementId: number }) {
             </p>
           </header>
 
+          {summary.data.small_expenses.count > 0 && (
+            <p className="mb-4 max-w-prose text-sm text-ink-2">
+              <span className="font-medium text-ink">Gastos hormiga:</span>{" "}
+              {summary.data.small_expenses.count === 1 ? "1 compra" : `${summary.data.small_expenses.count} compras`} por{" "}
+              {formatCLP(summary.data.small_expenses.amount)} ({formatPercent(summary.data.small_expenses.percent)} del gasto). Ya
+              están sumadas en sus categorías.
+            </p>
+          )}
+
           {summary.data.uncategorized.count > 0 && (
             <div className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line bg-surface px-4 py-3 text-sm">
               <Inbox aria-hidden className="size-4 text-ink-2" />
