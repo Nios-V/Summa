@@ -19,6 +19,7 @@
   --accent-wash: #e6f0fc;
   --on-accent: #ffffff;
   --danger: #b42324;
+  --on-danger: #ffffff;
   --danger-wash: #fdecec;
   --warning: #8a5a00;
   --warning-wash: #fff4dc;
@@ -59,6 +60,7 @@
     --accent-wash: #1a2a3f;
     --on-accent: #0b0b0b;
     --danger: #f07a7a;
+    --on-danger: #0b0b0b;
     --danger-wash: #3a1d1e;
     --warning: #e8b44a;
     --warning-wash: #352a12;
@@ -98,6 +100,7 @@
   --color-accent-wash: var(--accent-wash);
   --color-on-accent: var(--on-accent);
   --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
   --color-danger-wash: var(--danger-wash);
   --color-warning: var(--warning);
   --color-warning-wash: var(--warning-wash);

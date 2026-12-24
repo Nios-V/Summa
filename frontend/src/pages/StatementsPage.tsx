@@ -1,13 +1,36 @@
 import { useId, useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router";
-import { ChevronRight, CircleCheck, FileText, LoaderCircle, TriangleAlert, Upload } from "lucide-react";
+import { ChevronRight, CircleCheck, FileText, LoaderCircle, Trash2, TriangleAlert, Upload } from "lucide-react";
 
-import { useStatements, useUploadStatement, type ImportResponse } from "../api/queries";
-import { EmptyState, ErrorNotice, PageHeader, Panel, SkeletonRows } from "../components/ui";
+import {
+  useDeletedStatements,
+  useDeleteStatement,
+  usePurgeStatement,
+  useRestoreStatement,
+  useStatements,
+  useUploadStatement,
+  type ImportResponse,
+  type StatementListItem,
+} from "../api/queries";
+import { Button, EmptyState, ErrorNotice, PageHeader, Panel, SkeletonRows } from "../components/ui";
 import { formatCLP, formatPeriod } from "../lib/format";
+
+const deletedOn = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", year: "numeric" });
+
+function periodOf(statement: StatementListItem) {
+  return formatPeriod(statement.period_start, statement.period_end);
+}
+
+function movementsText(count: number) {
+  return count === 1 ? "1 movimiento" : `${count} movimientos`;
+}
+
+type Notice = { message: string; undoId?: number };
 
 export function StatementsPage() {
   const statements = useStatements();
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const restore = useRestoreStatement();
 
   return (
     <>
@@ -18,6 +41,36 @@ export function StatementsPage() {
       <UploadZone />
 
       <h2 className="mt-12 mb-3 text-sm font-medium text-ink-2">Importadas</h2>
+
+      {notice && (
+        <div role="status" className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-success-wash px-4 py-2.5 text-sm">
+          <CircleCheck aria-hidden className="size-4 shrink-0 text-success" />
+          <p className="flex-1">{notice.message}</p>
+          {notice.undoId !== undefined && (
+            <button
+              type="button"
+              disabled={restore.isPending}
+              onClick={() =>
+                restore.mutate(notice.undoId!, {
+                  onSuccess: (statement) => setNotice({ message: `Cartola de ${periodOf(statement)} restaurada.` }),
+                })
+              }
+              className="font-medium text-ink underline underline-offset-4 disabled:opacity-50"
+            >
+              Deshacer
+            </button>
+          )}
+          <button type="button" onClick={() => setNotice(null)} className="text-ink-2 hover:text-ink">
+            Cerrar
+          </button>
+        </div>
+      )}
+      {restore.isError && (
+        <div className="mb-3">
+          <ErrorNotice error={restore.error} />
+        </div>
+      )}
+
       <Panel>
         {statements.isPending && <SkeletonRows rows={3} />}
         {statements.isError && (
@@ -33,31 +86,194 @@ export function StatementsPage() {
         {statements.data && statements.data.length > 0 && (
           <ul className="divide-y divide-line">
             {statements.data.map((statement) => (
-              <li key={statement.id}>
-                <Link
-                  to={`/cartolas/${statement.id}`}
-                  className="group flex items-center gap-4 px-4 py-3.5 transition-colors duration-150 hover:bg-panel/60"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium first-letter:uppercase">
-                      {formatPeriod(statement.period_start, statement.period_end)}
-                    </p>
-                    <p className="text-sm text-ink-2">
-                      {statement.bank} · {statement.product} · Cartola N° {statement.statement_number}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm tabular-nums">{formatCLP(statement.closing_balance)}</p>
-                    <p className="text-xs text-ink-2">saldo final</p>
-                  </div>
-                  <ChevronRight aria-hidden className="size-4 text-ink-2 transition-transform duration-150 group-hover:translate-x-0.5" />
-                </Link>
-              </li>
+              <StatementRow
+                key={statement.id}
+                statement={statement}
+                onDeleted={() =>
+                  setNotice({
+                    message: `Cartola de ${periodOf(statement)} borrada. Quedó en «Cartolas borradas».`,
+                    undoId: statement.id,
+                  })
+                }
+              />
             ))}
           </ul>
         )}
       </Panel>
+
+      <DeletedStatements onNotice={setNotice} />
     </>
+  );
+}
+
+function StatementRow({ statement, onDeleted }: { statement: StatementListItem; onDeleted: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const remove = useDeleteStatement();
+
+  if (confirming) {
+    return (
+      <li className="flex flex-wrap items-center gap-x-4 gap-y-3 bg-danger-wash/60 px-4 py-3.5">
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">¿Borrar la cartola de {periodOf(statement)}?</p>
+          <p className="text-sm text-ink-2">
+            Se ocultan sus {movementsText(statement.movement_count)} del resumen y la Bandeja. Podrás restaurarla.
+          </p>
+          {remove.isError && (
+            <div className="mt-2">
+              <ErrorNotice error={remove.error} />
+            </div>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <Button variant="ghost" onClick={() => setConfirming(false)} disabled={remove.isPending}>
+            Cancelar
+          </Button>
+          <Button
+            variant="danger"
+            loading={remove.isPending}
+            onClick={() => remove.mutate(statement.id, { onSuccess: onDeleted })}
+          >
+            Borrar cartola
+          </Button>
+        </div>
+      </li>
+    );
+  }
+
+  return (
+    <li className="flex items-center">
+      <Link
+        to={`/cartolas/${statement.id}`}
+        className="group flex min-w-0 flex-1 items-center gap-4 py-3.5 pr-2 pl-4 transition-colors duration-150 hover:bg-panel/60"
+      >
+        <div className="min-w-0 flex-1">
+          <p className="font-medium first-letter:uppercase">{periodOf(statement)}</p>
+          <p className="text-sm text-ink-2">
+            {statement.bank} · {statement.product} · Cartola N° {statement.statement_number}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-sm tabular-nums">{formatCLP(statement.closing_balance)}</p>
+          <p className="text-xs text-ink-2">saldo final</p>
+        </div>
+        <ChevronRight aria-hidden className="size-4 text-ink-2 transition-transform duration-150 group-hover:translate-x-0.5" />
+      </Link>
+      <div className="px-2">
+        <Button
+          variant="ghost"
+          aria-label={`Borrar la cartola de ${periodOf(statement)}`}
+          onClick={() => {
+            remove.reset();
+            setConfirming(true);
+          }}
+        >
+          <Trash2 aria-hidden className="size-4" />
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+function DeletedStatements({ onNotice }: { onNotice: (notice: Notice) => void }) {
+  const deleted = useDeletedStatements();
+  if (!deleted.data || deleted.data.length === 0) return null;
+
+  return (
+    <details className="group mt-10">
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-ink-2 hover:text-ink">
+        <ChevronRight aria-hidden className="size-4 transition-transform duration-150 group-open:rotate-90" />
+        Cartolas borradas ({deleted.data.length})
+      </summary>
+      <p className="mt-2 mb-3 max-w-prose text-sm text-ink-2">
+        No se muestran ni se suman en ninguna parte, pero conservan sus notas y correcciones. Restáuralas cuando quieras.
+      </p>
+      <Panel>
+        <ul className="divide-y divide-line">
+          {deleted.data.map((statement) => (
+            <DeletedRow key={statement.id} statement={statement} onNotice={onNotice} />
+          ))}
+        </ul>
+      </Panel>
+    </details>
+  );
+}
+
+function DeletedRow({ statement, onNotice }: { statement: StatementListItem; onNotice: (notice: Notice) => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const restore = useRestoreStatement();
+  const purge = usePurgeStatement();
+  const error = restore.error ?? purge.error;
+
+  return (
+    <li className={`px-4 py-3.5 ${confirming ? "bg-danger-wash/60" : ""}`}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="min-w-0 flex-1">
+          {confirming ? (
+            <>
+              <p className="font-medium">¿Borrar para siempre la cartola de {periodOf(statement)}?</p>
+              <p className="text-sm text-ink-2">
+                Se eliminan sus {movementsText(statement.movement_count)}, con sus notas y correcciones. No se puede deshacer.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="font-medium first-letter:uppercase">{periodOf(statement)}</p>
+              <p className="text-sm text-ink-2">
+                Cartola N° {statement.statement_number} · {movementsText(statement.movement_count)}
+                {statement.deleted_at && ` · borrada el ${deletedOn.format(new Date(statement.deleted_at))}`}
+              </p>
+            </>
+          )}
+        </div>
+        <div className="flex gap-2">
+          {confirming ? (
+            <>
+              <Button variant="ghost" onClick={() => setConfirming(false)} disabled={purge.isPending}>
+                Cancelar
+              </Button>
+              <Button
+                variant="danger"
+                loading={purge.isPending}
+                onClick={() =>
+                  purge.mutate(statement.id, {
+                    onSuccess: () => onNotice({ message: `Cartola de ${periodOf(statement)} borrada para siempre.` }),
+                  })
+                }
+              >
+                Borrar para siempre
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                loading={restore.isPending}
+                onClick={() =>
+                  restore.mutate(statement.id, {
+                    onSuccess: () => onNotice({ message: `Cartola de ${periodOf(statement)} restaurada.` }),
+                  })
+                }
+              >
+                Restaurar
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  purge.reset();
+                  setConfirming(true);
+                }}
+              >
+                Borrar definitivamente
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+      {error && (
+        <div className="mt-3">
+          <ErrorNotice error={error} />
+        </div>
+      )}
+    </li>
   );
 }
 

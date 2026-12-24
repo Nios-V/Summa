@@ -9,9 +9,17 @@ from app.parsers.base import MovementType, ParsedStatement, StatementError
 from app.parsers.registry import find_parser
 
 class DuplicateStatementError(StatementError):
-    def __init__(self, existing_id: int) -> None:
-        super().__init__(f"Esta cartola ya fue importada (id: {existing_id}).")
+    def __init__(self, existing_id: int, deleted: bool = False) -> None:
+        if deleted:
+            message = (
+                "Esta cartola está en «Cartolas borradas». "
+                "Restáurala, o bórrala definitivamente para volver a importarla."
+            )
+        else:
+            message = f"Esta cartola ya fue importada (id: {existing_id})."
+        super().__init__(message)
         self.existing_id = existing_id
+        self.deleted = deleted
 
 @dataclass(frozen=True)
 class ImportResult:
@@ -53,7 +61,8 @@ def import_statement(session: Session, data: bytes, base_rules: list[CompiledRul
 
     existing = find_existing(session, parsed)
     if existing is not None:
-        raise DuplicateStatementError(existing.id)
+        # También cuenta una cartola borrada: sigue guardada hasta que se borre definitivamente.
+        raise DuplicateStatementError(existing.id, deleted=existing.deleted_at is not None)
 
     statement = Statement(
         bank=parsed.bank,

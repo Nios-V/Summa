@@ -1,7 +1,14 @@
 import { useId, useState, type FormEvent } from "react";
-import { Tags } from "lucide-react";
+import { Pencil, Tags, Trash2 } from "lucide-react";
 
-import { useCategories, useCreateCategory, type Category, type CategoryType } from "../api/queries";
+import {
+  useCategories,
+  useCreateCategory,
+  useDeleteCategory,
+  useUpdateCategory,
+  type Category,
+  type CategoryType,
+} from "../api/queries";
 import { Button, EmptyState, ErrorNotice, Field, PageHeader, Panel, SkeletonRows, inputClass } from "../components/ui";
 import { TYPE_LABELS, TYPE_ORDER, groupCategories } from "../lib/categories";
 
@@ -19,7 +26,7 @@ export function CategoriesPage() {
     <>
       <PageHeader
         title="Categorías"
-        description="Las categorías base vienen con Summa. Puedes agregar las tuyas y subcategorías dentro de cualquiera."
+        description="Las categorías base vienen con Summa y no se modifican. Las tuyas puedes renombrarlas, moverlas o borrarlas."
       />
 
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_20rem]">
@@ -43,12 +50,12 @@ export function CategoriesPage() {
                   <ul className="space-y-1">
                     {group.nodes.map((node) => (
                       <li key={node.id}>
-                        <CategoryName category={node} />
+                        <CategoryItem category={node} categories={categories.data} />
                         {node.children.length > 0 && (
                           <ul className="mt-1 mb-2 ml-3 space-y-1 border-l border-line pl-3">
                             {node.children.map((child) => (
                               <li key={child.id}>
-                                <CategoryName category={child} />
+                                <CategoryItem category={child} categories={categories.data} />
                               </li>
                             ))}
                           </ul>
@@ -68,12 +75,163 @@ export function CategoriesPage() {
   );
 }
 
-function CategoryName({ category }: { category: Category }) {
+function CategoryItem({ category, categories }: { category: Category; categories: Category[] }) {
+  const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
+  const remove = useDeleteCategory();
+
+  if (mode === "edit") {
+    return <EditCategoryForm category={category} categories={categories} onClose={() => setMode("view")} />;
+  }
+
+  if (mode === "delete") {
+    return (
+      <div className="my-1 rounded-md bg-danger-wash/60 px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="flex-1 text-sm">
+            ¿Borrar <span className="font-medium">«{category.name}»</span>?
+          </p>
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={() => setMode("view")} disabled={remove.isPending}>
+              Cancelar
+            </Button>
+            <Button variant="danger" loading={remove.isPending} onClick={() => remove.mutate(category.id)}>
+              Borrar categoría
+            </Button>
+          </div>
+        </div>
+        {remove.isError && (
+          <div className="mt-2">
+            <ErrorNotice error={remove.error} />
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <span className="flex items-center gap-2 py-0.5 text-sm">
+    <span className="group flex min-h-8 items-center gap-2 text-sm">
       {category.name}
-      {!category.is_default && <span className="rounded bg-accent-wash px-1.5 py-px text-xs text-ink">tuya</span>}
+      {!category.is_default && (
+        <>
+          <span className="rounded bg-accent-wash px-1.5 py-px text-xs text-ink">tuya</span>
+          {/* Visibles al pasar el mouse o al llegar con el teclado; en pantallas táctiles, siempre. */}
+          <span className="ml-auto flex opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+            <button
+              type="button"
+              aria-label={`Editar ${category.name}`}
+              onClick={() => setMode("edit")}
+              className="rounded-md p-1.5 text-ink-2 hover:bg-panel hover:text-ink"
+            >
+              <Pencil aria-hidden className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label={`Borrar ${category.name}`}
+              onClick={() => {
+                remove.reset();
+                setMode("delete");
+              }}
+              className="rounded-md p-1.5 text-ink-2 hover:bg-panel hover:text-danger"
+            >
+              <Trash2 aria-hidden className="size-3.5" />
+            </button>
+          </span>
+        </>
+      )}
     </span>
+  );
+}
+
+function EditCategoryForm({
+  category,
+  categories,
+  onClose,
+}: {
+  category: Category;
+  categories: Category[];
+  onClose: () => void;
+}) {
+  const ids = { name: useId(), parent: useId() };
+  const [name, setName] = useState(category.name);
+  const [parentId, setParentId] = useState<number | null>(category.parent_id);
+  const update = useUpdateCategory();
+
+  // Con subcategorías no puede pasar a ser subcategoría: solo hay dos niveles.
+  const hasChildren = categories.some((item) => item.parent_id === category.id);
+  const parent = categories.find((item) => item.id === parentId);
+  const trimmed = name.trim();
+  const changed = trimmed !== category.name || parentId !== category.parent_id;
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!trimmed) return;
+    update.mutate(
+      {
+        categoryId: category.id,
+        ...(trimmed !== category.name && { name: trimmed }),
+        ...(parentId !== category.parent_id && { parent_id: parentId }),
+      },
+      { onSuccess: onClose },
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="my-1 grid gap-3 rounded-md border border-line bg-page/60 p-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Nombre" htmlFor={ids.name}>
+          <input
+            id={ids.name}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={60}
+            autoComplete="off"
+            autoFocus
+            className={inputClass}
+          />
+        </Field>
+        <Field
+          label="Dentro de"
+          htmlFor={ids.parent}
+          hint={
+            hasChildren
+              ? "Tiene subcategorías, así que sigue siendo principal."
+              : parent && parent.type !== category.type
+                ? `Pasa a ser ${TYPE_LABELS[parent.type].toLowerCase()}, como su nueva categoría.`
+                : undefined
+          }
+        >
+          <select
+            id={ids.parent}
+            value={parentId ?? ""}
+            disabled={hasChildren}
+            onChange={(event) => setParentId(event.target.value === "" ? null : Number(event.target.value))}
+            className={inputClass}
+          >
+            <option value="">Ninguna (categoría principal)</option>
+            {groupCategories(categories).map((group) => (
+              <optgroup key={group.type} label={TYPE_LABELS[group.type]}>
+                {group.nodes
+                  .filter((node) => node.id !== category.id)
+                  .map((node) => (
+                    <option key={node.id} value={node.id}>
+                      {node.name}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+          </select>
+        </Field>
+      </div>
+      {update.isError && <ErrorNotice error={update.error} />}
+      <div className="flex gap-2">
+        <Button type="submit" variant="primary" disabled={!trimmed || !changed} loading={update.isPending}>
+          Guardar
+        </Button>
+        <Button type="button" variant="ghost" onClick={onClose} disabled={update.isPending}>
+          Cancelar
+        </Button>
+      </div>
+    </form>
   );
 }
 

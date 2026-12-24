@@ -21,6 +21,11 @@ class StatementOut(BaseModel):
     closing_balance: int
 
 
+class StatementListItem(StatementOut):
+    movement_count: int
+    deleted_at: datetime | None
+
+
 class ImportResponse(BaseModel):
     statement: StatementOut
     movement_count: int
@@ -42,6 +47,11 @@ class CategoryCreate(BaseModel):
     name: NonEmptyText
     parent_id: int | None = None
     type: CategoryType | None = None  # Solo para categorías principales: las subcategorías lo heredan.
+
+
+class CategoryUpdate(BaseModel):
+    name: NonEmptyText | None = None
+    parent_id: int | None = None  # null la deja como categoría principal; si no se manda, no se mueve.
 
 
 class MovementOut(BaseModel):

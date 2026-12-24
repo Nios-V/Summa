@@ -30,7 +30,7 @@ def create_rule(body: RuleCreate, session: SessionDep, base_rules: BaseRulesDep)
 
     if body.movement_id is not None:
         movement = session.get(Movement, body.movement_id)
-        if movement is None:
+        if movement is None or movement.statement.deleted_at is not None:
             raise HTTPException(422, f"No existe el movimiento {body.movement_id}.")
         if pattern not in movement.description.upper():
             raise HTTPException(

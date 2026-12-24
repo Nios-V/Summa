@@ -73,6 +73,8 @@ class Statement(Base):
     opening_balance: Mapped[int] = mapped_column(BigInteger)
     closing_balance: Mapped[int] = mapped_column(BigInteger)
     imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Borrado lógico: con fecha, la cartola está en "Cartolas borradas" y sus movimientos no se muestran ni se suman.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     movements: Mapped[list["Movement"]] = relationship(
         back_populates="statement",

@@ -26,6 +26,14 @@ export async function unwrap<T>(request: Promise<ApiResult<T>>): Promise<T> {
   return data;
 }
 
+/** Para respuestas sin cuerpo (204): solo lanza un ApiError si la API respondió con error. */
+export async function expectOk(request: Promise<{ error?: unknown; response: Response }>): Promise<void> {
+  const { error, response } = await request;
+  if (error !== undefined || !response.ok) {
+    throw new ApiError(detailOf(error, response), response.status);
+  }
+}
+
 function detailOf(error: unknown, response: Response): string {
   if (error && typeof error === "object" && "detail" in error) {
     const { detail } = error as { detail: unknown };

@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api, unwrap, type Schemas } from "./client";
+import { api, expectOk, unwrap, type Schemas } from "./client";
 
 export type Statement = Schemas["StatementOut"];
+export type StatementListItem = Schemas["StatementListItem"];
 export type StatementSummary = Schemas["StatementSummary"];
 export type CategorySpend = Schemas["CategorySpend"];
 export type ImportResponse = Schemas["ImportResponse"];
@@ -17,6 +18,7 @@ export type MovementFilters = { statementId?: number; uncategorized?: boolean };
 // ["statements"] refresca la lista de cartolas y todos los resúmenes.
 export const keys = {
   statements: ["statements"] as const,
+  deletedStatements: ["statements", "deleted"] as const,
   summary: (statementId: number) => ["statements", statementId, "summary"] as const,
   movements: (filters: MovementFilters = {}) => ["movements", filters] as const,
   categories: ["categories"] as const,
@@ -184,5 +186,71 @@ export function useCreateCategory() {
     mutationFn: (body: { name: string; parent_id?: number; type?: CategoryType }) =>
       unwrap(api.POST("/api/categories", { body })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.categories }),
+  });
+}
+
+export function useDeletedStatements() {
+  return useQuery({
+    queryKey: keys.deletedStatements,
+    queryFn: () => unwrap(api.GET("/api/statements", { params: { query: { deleted: true } } })),
+  });
+}
+
+/** Borrado lógico: la cartola pasa a "Cartolas borradas". */
+export function useDeleteStatement() {
+  const invalidate = useInvalidateMovements();
+  return useMutation({
+    mutationFn: (statementId: number) =>
+      unwrap(api.DELETE("/api/statements/{statement_id}", { params: { path: { statement_id: statementId } } })),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRestoreStatement() {
+  const invalidate = useInvalidateMovements();
+  return useMutation({
+    mutationFn: (statementId: number) =>
+      unwrap(api.POST("/api/statements/{statement_id}/restore", { params: { path: { statement_id: statementId } } })),
+    onSuccess: invalidate,
+  });
+}
+
+/** Borrado definitivo: solo para cartolas que ya están en "Cartolas borradas". */
+export function usePurgeStatement() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (statementId: number) =>
+      expectOk(
+        api.DELETE("/api/statements/{statement_id}/permanent", { params: { path: { statement_id: statementId } } }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.deletedStatements }),
+  });
+}
+
+/** Renombrar o mover una categoría cambia nombres en la bandeja, las reglas y los resúmenes. */
+function useInvalidateCategories() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: keys.categories }),
+      queryClient.invalidateQueries({ queryKey: keys.statements }),
+    ]);
+}
+
+export function useUpdateCategory() {
+  const invalidate = useInvalidateCategories();
+  return useMutation({
+    mutationFn: ({ categoryId, ...body }: { categoryId: number; name?: string; parent_id?: number | null }) =>
+      unwrap(api.PATCH("/api/categories/{category_id}", { params: { path: { category_id: categoryId } }, body })),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteCategory() {
+  const invalidate = useInvalidateCategories();
+  return useMutation({
+    mutationFn: (categoryId: number) =>
+      expectOk(api.DELETE("/api/categories/{category_id}", { params: { path: { category_id: categoryId } } })),
+    onSuccess: invalidate,
   });
 }

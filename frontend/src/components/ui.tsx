@@ -11,7 +11,7 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary: "bg-accent text-on-accent hover:bg-accent-hover",
   secondary: "bg-surface text-ink border border-line hover:bg-panel",
   ghost: "text-ink-2 hover:bg-panel hover:text-ink",
-  danger: "bg-danger text-white hover:opacity-90",
+  danger: "bg-danger text-on-danger hover:opacity-90",
 };
 
 export function Button({

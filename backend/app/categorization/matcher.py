@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import CategorizedBy, Movement, Rule
+from app.models import CategorizedBy, Movement, Rule, Statement
 
 @dataclass(frozen=True)
 class CompiledRule:
@@ -38,13 +38,18 @@ def categorize(movement: Movement, rules: list[CompiledRule]) -> None:
 
 
 def recategorize_all(session: Session, rules: list[CompiledRule]) -> int:
-    """Vuelve a aplicar las reglas a todo lo importado, salvo lo corregido a mano.
+    """Vuelve a aplicar las reglas a todo lo importado, salvo lo corregido a mano y las cartolas borradas.
 
-    Devuelve cuántos movimientos cambiaron de categoría.
+    Devuelve cuántos movimientos cambiaron de categoría. Las cartolas borradas se recategorizan al restaurarlas.
     """
     # IS DISTINCT FROM también incluye los NULL; un "!=" normal los dejaría fuera.
     movements = session.scalars(
-        select(Movement).where(Movement.categorized_by.is_distinct_from(CategorizedBy.MANUAL.value))
+        select(Movement)
+        .join(Movement.statement)
+        .where(
+            Statement.deleted_at.is_(None),
+            Movement.categorized_by.is_distinct_from(CategorizedBy.MANUAL.value),
+        )
     )
     changed = 0
     for movement in movements:

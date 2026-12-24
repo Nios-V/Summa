@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.categorization.matcher import all_rules, categorize
-from app.models import CategorizedBy, Category, Movement
+from app.models import CategorizedBy, Category, Movement, Statement
 from app.parsers.base import MovementType
 from app.routers.deps import BaseRulesDep, SessionDep
 from app.schemas import MovementOut, MovementUpdate
@@ -13,7 +13,8 @@ router = APIRouter(prefix="/api/movements", tags=["movimientos"])
 
 def get_movement_or_404(session: Session, movement_id: int) -> Movement:
     movement = session.get(Movement, movement_id)
-    if movement is None:
+    # Un movimiento de una cartola borrada no se puede editar: primero hay que restaurarla.
+    if movement is None or movement.statement.deleted_at is not None:
         raise HTTPException(404, f"No existe el movimiento {movement_id}.")
     return movement
 
@@ -24,7 +25,12 @@ def list_movements(
     statement_id: int | None = None,
     uncategorized: bool = False,
 ) -> list[MovementOut]:
-    query = select(Movement).order_by(Movement.statement_id, Movement.position)
+    query = (
+        select(Movement)
+        .join(Movement.statement)
+        .where(Statement.deleted_at.is_(None))
+        .order_by(Movement.statement_id, Movement.position)
+    )
     if statement_id is not None:
         query = query.where(Movement.statement_id == statement_id)
     if uncategorized:
